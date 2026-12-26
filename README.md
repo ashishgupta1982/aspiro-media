@@ -7,33 +7,12 @@ on.
 Sibling to [`@aspiro/auth`](https://github.com/ashishgupta1982/aspiro-auth).
 Install it; don't clone another app.
 
-## Why this exists
-
-Six apps each grew their own Cloudinary layer — about 2,000 lines across 25
-files. Most of it was the same code with a different string in it: the folder
-helper differed across three apps by a single literal and some comments. But
-where the copies *did* drift, they drifted on the two things that fail silently.
-
-**Public-id extraction.** Three implementations, each wrong in a different way.
-One could not cross the slashes in a foldered public id, so it returned `null`
-for every asset and deletion silently removed nothing — 1,636 orphaned files and
-128 MB before anyone noticed. Another required a version segment. A third folded
-transformation segments into the id.
-
-**The signed-vs-sent invariant.** Cloudinary validates the signature against
-every parameter it receives. Send one you did not sign and the upload is
-rejected. One app documented this carefully in a comment; another appended an
-unsigned `quality` param and its photo upload never worked once, from the day it
-shipped.
-
-Both are now impossible rather than documented — see `uploadDirect` below.
-
 ## Install
 
 ```jsonc
 // package.json
 "dependencies": {
-  "@aspiro/media": "https://github.com/ashishgupta1982/aspiro-media/archive/refs/tags/v0.6.0.tar.gz",
+  "@aspiro/media": "https://github.com/ashishgupta1982/aspiro-media/archive/refs/tags/vX.Y.Z.tar.gz",
   "cloudinary": "^2.10.0"
 }
 ```
@@ -64,7 +43,7 @@ CLOUDINARY_API_KEY
 CLOUDINARY_API_SECRET
 ```
 
-All six apps already use these exact names, so there is nothing to migrate.
+Every app uses these exact names.
 
 ## The ownership model
 
@@ -73,24 +52,17 @@ between apps, and between users inside an app. Two rules follow.
 
 **1. Folders are keyed on an immutable id, never a display name.**
 
-The original helper used `sanitized-display-name || id`. That has two failure
-modes which only appear in production:
-
-- A user renames themselves, their folder changes, and every asset they already
-  own falls outside the new prefix — undeletable, orphaned forever.
-- **Two users with the same display name share a folder.** Google account names
-  are not unique. Two people called Jane Smith both resolve to
-  `CookBook/Jane-Smith`, and each then passes the ownership check on the other's
-  files. A live IDOR.
+Two people can share a display name, and would then share a folder and pass each
+other's ownership check; and a rename would leave everything someone already
+owns outside their new prefix.
 
 `ownerFolder()` therefore takes an id and refuses to run without one.
 
-**2. Existing assets stay reachable.** Nothing is renamed — renaming would mean
-rewriting every stored URL across 15 collections, non-transactionally, with
-broken images as the failure mode. Instead
-`ownedPrefixes(..., { includeLegacyName: true })` returns *both* the id folder
-and the old name-derived one, so new uploads land in the id folder while old
-files remain deletable. Drop the flag once an app has no legacy assets left.
+**2. Old name-keyed folders are left alone.** Some old assets sit in folders
+named after a display name. They still display, and nobody can delete them from
+the app. **Don't pass `includeLegacyName: true` to `ownedPrefixes`** to change
+that: a name can be set to anything, another person's id included, which makes
+that person's files deletable.
 
 ### Who the owner is differs; the algorithm does not
 
@@ -101,8 +73,7 @@ files remain deletable. Drop the flag once an app has no legacy assets left.
   event whose photo another member uploaded, so authority comes from the
   `create_event` permission on the *record*, not from the folder. Same
   record-as-authority model as Tutor App — see
-  `golfsoc/src/lib/cloudinaryOwnership.js`. (Corrected 2026-09-20; this entry
-  used to say the owner was the society.)
+  `golfsoc/src/lib/cloudinaryOwnership.js`.
 
 Both are "resolve an owner, derive a folder from verified data, prefix-check
 every delete". That is why `createSignatureHandler` takes a `resolveOwner` hook
@@ -179,8 +150,7 @@ import { ownedPrefixes } from '@aspiro/media';
 
 const prefixes = ownedPrefixes(
   'CookBook',
-  { id: userId, name: session.user?.name },
-  { includeLegacyName: true }
+  { id: userId }
 );
 
 const { deleted, notFound, rejected } = await deleteOwned({
@@ -258,10 +228,9 @@ draw, and not hanging when it never becomes ready.
 4. Replace the delete route's hand-rolled prefix check with `deleteOwned`.
 5. Replace local URL helpers with the shared ones. This is where the real bugs
    were, so delete the local copies rather than leaving them alongside.
-6. Keep `includeLegacyName: true` until the app has no name-foldered assets.
-7. Check every bare import resolves. **`next lint` does not resolve imports** — a
+6. Check every bare import resolves. **`next lint` does not resolve imports** — a
    missing peer dependency passes lint and fails the build.
-8. Reconcile after deploying:
+7. Reconcile after deploying:
    `Command_Center/scripts/check-cloudinary-orphans.mjs` reports assets stored
    versus assets referenced, per app. Run it before and after — the counts should
    not move.
@@ -270,7 +239,7 @@ draw, and not hanging when it never becomes ready.
 
 | App | Notes |
 |---|---|
-| CookBook | First migration. Has legacy name-foldered assets, so `includeLegacyName: true`. From v0.6.0 (2026-09-29) it also stores AI recipe photos: `@aspiro/ai/images` returns a URL, CookBook fetches it behind its SSRF guard and calls `uploadBuffer` into `CookBook/<userId>/ai-<recipeId>`. |
+| CookBook | Has some old name-foldered assets, which stay where they are. It also stores AI recipe photos: `@aspiro/ai/images` returns a URL, CookBook fetches it behind its SSRF guard and calls `uploadBuffer` into `CookBook/<userId>/ai-<recipeId>`. |
 | DoIt | Signs a `transformation` so stored images are capped at 1600px. Fetches its image-from-URL bytes behind its own SSRF guard, then calls `uploadBuffer`. |
 
 ## Tests

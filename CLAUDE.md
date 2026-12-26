@@ -22,7 +22,7 @@ restated here.** A copy is the thing that goes stale silently.
 reaches an app only when a tag is cut *and* that app's pin is bumped:
 
 ```jsonc
-"@aspiro/media": "https://github.com/ashishgupta1982/aspiro-media/archive/refs/tags/v0.6.0.tar.gz"
+"@aspiro/media": "https://github.com/ashishgupta1982/aspiro-media/archive/refs/tags/vX.Y.Z.tar.gz"
 ```
 
 Never `github:owner/repo` — an unpinned ref means two apps installing on
@@ -73,22 +73,22 @@ and only `/server` needs it.
 
 Each of these was arrived at the expensive way.
 
-- **Folders are keyed on the user's immutable id, never a display name.** The
-  old `sanitized-name || id` scheme meant two users sharing a display name
-  shared a folder and passed each other's ownership check — a live IDOR — and a
-  rename orphaned everything a user had uploaded.
-- **Nothing is renamed.** `ownedPrefixes(..., { includeLegacyName: true })`
-  returns the id folder *and* the legacy name folder so old assets stay
-  deletable. Migrating them would mean rewriting stored URLs across fifteen
-  collections non-transactionally. Decided against, deliberately.
+- **Folders are keyed on the user's immutable id, never a display name.** Two
+  people with the same name would share a folder and pass each other's ownership
+  check, and a rename would orphan everything someone had uploaded.
+- **Nothing is renamed, and old name-keyed folders are never trusted.** Some old
+  assets sit in folders named after a display name; moving them would mean
+  rewriting stored URLs non-transactionally, so they stay where they are and
+  can't be deleted by their owner. `ownedPrefixes`' `includeLegacyName` option
+  would let them, and must not be used: a name can be set to anything, another
+  person's id included, which makes that person's files deletable.
 - **Never build the upload form by hand.** Cloudinary rejects any parameter it
   receives that was not signed, so a hand-assembled form drifts out of sync with
   the signature the moment anyone adds a param on one side. The route returns
   the exact `fields` it signed and `uploadDirect` posts precisely those — that
   is what makes the Invalid Signature bug unrepresentable. New upload params go
   in the route's `params`, never client-side.
-- **SSRF guards stay in the apps.** v0.2.0 put `uploadFromUrl` and `safeFetch`
-  in here; v0.3.0 took them back out. Fetching a URL is not a media operation,
+- **SSRF guards stay in the apps.** Fetching a URL is not a media operation,
   and one need does not justify an `@aspiro/utils`. The duplication is accepted
   — don't re-propose moving it. `uploadBuffer` (bytes in, asset out) stays,
   because that unambiguously is media.
@@ -117,8 +117,9 @@ reaching another app's files in the shared account.
 
 ## Gotchas
 
-- **Cloudinary prefixes are case-sensitive.** Every app prefix is lowercase and
-  must stay that way; existing assets do not move.
+- **Cloudinary prefixes are case-sensitive,** and the apps' are not alike:
+  `CookBook`, `DoIt`, `Runner-App`, `GamePad`, `golfsoc`, `tutor-app`. Never
+  "tidy" one: existing assets do not move, so they would stop matching.
 - **`npm test` is `node:test`** — no framework, no watch mode.
 - **This package ships no React**, so a consuming app needs no
   `transpilePackages` entry and no Tailwind content glob for it.
