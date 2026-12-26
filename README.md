@@ -60,9 +60,8 @@ owns outside their new prefix.
 
 **2. Old name-keyed folders are left alone.** Some old assets sit in folders
 named after a display name. They still display, and nobody can delete them from
-the app. **Don't pass `includeLegacyName: true` to `ownedPrefixes`** to change
-that: a name can be set to anything, another person's id included, which makes
-that person's files deletable.
+the app: a name can be set to anything, another person's id included, so
+trusting those folders would make that person's files deletable.
 
 ### Who the owner is differs; the algorithm does not
 

@@ -12,8 +12,8 @@
  *
  * Byte-for-byte the behaviour the apps have used since the beginning — do not
  * "improve" it. Existing folders on Cloudinary were named by this exact
- * transformation, and any change stops `legacyOwnerPrefix` matching real
- * folders, which would silently make old assets undeletable.
+ * transformation, so any change would stop owners' prefixes matching their own
+ * files.
  */
 export function sanitizeSegment(value) {
   if (typeof value !== 'string') return '';
@@ -47,37 +47,21 @@ export function ownerFolder(prefix, { id } = {}) {
 }
 
 /**
- * The folder an app used BEFORE it moved to id-keyed folders.
- *
- * Returned so a delete can still reach assets uploaded under the old scheme.
- * Nothing new is ever written here.
- */
-export function legacyOwnerPrefix(prefix, { id, name } = {}) {
-  const segment = sanitizeSegment(name) || (id ? sanitizeSegment(String(id)) : '');
-  return segment ? `${prefix}/${segment}` : null;
-}
-
-/**
  * Every folder prefix a delete may legitimately target for this owner.
  *
  * Returns trailing-slash-terminated prefixes, because `startsWith` without the
  * slash would let `CookBook/12` match `CookBook/123/...` — a different user.
  *
+ * Only ever the id folder. Some old assets sit in folders named after a display
+ * name; trusting those would let anyone who takes someone's name, or sets theirs
+ * to someone's id, delete that person's files.
+ *
  * @param {string} prefix
- * @param {{ id: string, name?: string }} owner
- * @param {{ includeLegacyName?: boolean }} [options] pass true for an app that
- *   has assets predating the move to id-keyed folders.
+ * @param {{ id: string }} owner
  * @returns {string[]}
  */
-export function ownedPrefixes(prefix, owner = {}, { includeLegacyName = false } = {}) {
-  const prefixes = [`${ownerFolder(prefix, owner)}/`];
-
-  if (includeLegacyName) {
-    const legacy = legacyOwnerPrefix(prefix, owner);
-    if (legacy && !prefixes.includes(`${legacy}/`)) prefixes.push(`${legacy}/`);
-  }
-
-  return prefixes;
+export function ownedPrefixes(prefix, owner = {}) {
+  return [`${ownerFolder(prefix, owner)}/`];
 }
 
 /**

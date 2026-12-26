@@ -73,18 +73,13 @@ test('two users with the same name no longer collide', () => {
   assert.notEqual(a, b);
 });
 
-test('ownedPrefixes includes the legacy name folder only when asked', () => {
-  const owner = { id: 'abc123', name: 'Jane Smith' };
-  assert.deepEqual(ownedPrefixes('CookBook', owner), ['CookBook/abc123/']);
+test('ownedPrefixes is only ever the id folder, whatever name comes with it', () => {
+  assert.deepEqual(ownedPrefixes('CookBook', { id: 'abc123', name: 'Jane Smith' }), ['CookBook/abc123/']);
+  // A name set to someone else's id must not open their folder.
   assert.deepEqual(
-    ownedPrefixes('CookBook', owner, { includeLegacyName: true }),
-    ['CookBook/abc123/', 'CookBook/Jane-Smith/']
+    ownedPrefixes('CookBook', { id: 'abc123', name: 'victim-id' }, { includeLegacyName: true }),
+    ['CookBook/abc123/']
   );
-});
-
-test('ownedPrefixes does not duplicate when the name is empty', () => {
-  const owner = { id: 'abc123', name: '   ' };
-  assert.deepEqual(ownedPrefixes('CookBook', owner, { includeLegacyName: true }), ['CookBook/abc123/']);
 });
 
 test('sanitizeSegment matches the historic behaviour exactly', () => {

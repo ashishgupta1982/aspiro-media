@@ -17,7 +17,6 @@ export {
 export {
   sanitizeSegment,
   ownerFolder,
-  legacyOwnerPrefix,
   ownedPrefixes,
   isOwnedBy,
 } from './folder.js';

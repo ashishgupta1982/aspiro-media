@@ -79,9 +79,9 @@ Each of these was arrived at the expensive way.
 - **Nothing is renamed, and old name-keyed folders are never trusted.** Some old
   assets sit in folders named after a display name; moving them would mean
   rewriting stored URLs non-transactionally, so they stay where they are and
-  can't be deleted by their owner. `ownedPrefixes`' `includeLegacyName` option
-  would let them, and must not be used: a name can be set to anything, another
-  person's id included, which makes that person's files deletable.
+  can't be deleted by their owner. `ownedPrefixes` returns the id folder only: a
+  name can be set to anything, another person's id included, so trusting name
+  folders would make that person's files deletable. Don't add the option back.
 - **Never build the upload form by hand.** Cloudinary rejects any parameter it
   receives that was not signed, so a hand-assembled form drifts out of sync with
   the signature the moment anyone adds a param on one side. The route returns
